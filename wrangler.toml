@@ -1,0 +1,8 @@
+# Cloudflare Pages — spas1 exPress
+# Deploy CLI:  python3 tools/build.py && npx wrangler pages deploy dist
+# Atau integrasi Git di dashboard Cloudflare:
+#   Build command:        python3 tools/build.py
+#   Build output directory: dist
+name = "spas1-express"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"

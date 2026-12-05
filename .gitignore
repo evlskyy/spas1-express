@@ -1,0 +1,30 @@
+# dependensi & build
+node_modules/
+dist/
+dist-single/
+.wrangler/
+__pycache__/
+*.pyc
+
+# data & arsip lokal
+uploads/
+*.zip
+*.log
+
+# rahasia & konfigurasi lokal
+.env
+.env.*
+.dev.vars*
+*.p8
+AuthKey_*
+apple-secret*.txt
+js/config.local.js
+supabase/.temp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/

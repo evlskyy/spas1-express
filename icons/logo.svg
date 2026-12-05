@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 64" role="img" aria-label="spas1 exPress">
+  <g fill="#007FFF">
+    <path d="M2 26 L20 26 L16 33 L-2 33 Z" transform="translate(4 0)"/>
+    <path d="M6 38 L22 38 L18 45 L2 45 Z" transform="translate(2 0)"/>
+    <text x="34" y="40" font-family="'Segoe UI',system-ui,-apple-system,Arial,sans-serif" font-size="40" font-weight="800" font-style="italic" letter-spacing="-1.5">spas1</text>
+    <text x="37" y="59" font-family="'Segoe UI',system-ui,-apple-system,Arial,sans-serif" font-size="15.5" font-weight="700" font-style="italic" letter-spacing="5.2">exPress</text>
+  </g>
+</svg>

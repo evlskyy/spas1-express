@@ -1,0 +1,374 @@
+/* ============ spas1 exPress — Supabase backend adapter ============
+ * Supabase handles OAuth, OTP/MFA, data synchronization, and server-side audit hashing.
+ * supabase-js is loaded only when the production backend is configured.
+ */
+'use strict';
+globalThis.Backend = {
+  client: null,
+  get live() {
+    const c = (globalThis.SPAS1_CONFIG || {}).supabase || {};
+    return !!(c.url && c.anonKey);
+  },
+  async init() {
+    if (!this.live) return false;
+    const mod = await import('https://esm.sh/@supabase/supabase-js@2');
+    const c = globalThis.SPAS1_CONFIG.supabase;
+    this.client = mod.createClient(c.url, c.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    this.client.auth.onAuthStateChange((ev, sess) => {
+      if (ev === 'SIGNED_IN' && sess) {
+        setTimeout(() => this.applyUser(sess.user)
+          .then(() => this.ensureMfa())
+          .catch(async e => {
+            console.error('[backend] account initialization failed', e);
+            toast('Akun live gagal dimuat: ' + e.message, 'err');
+            try { await this.signOut(); }
+            catch (signOutError) { console.error('[backend] sign-out after initialization failure', signOutError); }
+          }), 0);
+      }
+      if (ev === 'SIGNED_OUT') {
+        DB.session = null;
+        DB.profile = null;
+        saveDB();
+        if (location.hash.startsWith('#/app')) location.hash = '#/';
+      }
+    });
+    const { data, error } = await this.client.auth.getSession();
+    if (error) throw error;
+    if (data && data.session) {
+      await this.applyUser(data.session.user);
+    } else {
+      DB.session = null;
+      DB.profile = null;
+      saveDB();
+    }
+    return true;
+  },
+  async applyUser(u) {
+    const { data, error } = await this.client.from('profiles')
+      .select('id,name,email,employee_id,role,account_status,color,phone,face_sig,face_photo,face_at')
+      .eq('id', u.id).single();
+    if (error || !data) {
+      await this.client.auth.signOut();
+      throw error || new Error('Profil Supabase tidak ditemukan.');
+    }
+    if (data.account_status !== 'active') {
+      await this.client.auth.signOut();
+      toast('Akun ini sedang dinonaktifkan. Hubungi Super Admin.', 'err');
+      return;
+    }
+    const meta = u.user_metadata || {};
+    const name = data.name || meta.full_name || meta.name || (u.email || u.phone || 'Pelanggan').split('@')[0];
+    const provider = (u.app_metadata || {}).provider || 'supabase';
+    const email = data.email || u.email || u.phone || '';
+    const labels = { customer: 'Pelanggan', courier: 'Kurir', agent: 'Agen', vendor: 'Vendor', employee: 'Karyawan', super_admin: 'Super Admin' };
+    const isNewSession = !DB.session || DB.session.userId !== u.id;
+    DB.session = { name, email, userId: u.id, provider, at: Date.now(), live: true };
+    DB.profile = {
+      name, email, provider, roleKey: data.role, role: labels[data.role] || 'Pelanggan',
+      color: data.color || avColor(email || name),
+      employeeId: data.employee_id || 'SPS1-' + String(data.role || 'CUSTOMER').toUpperCase(),
+      phone: data.phone || ''
+    };
+    if (isNewSession) audit('LOGIN', { provider, mode: 'supabase-live' }, email);
+    if (data.face_sig) DB.face = { sig: data.face_sig, photo: data.face_photo, at: data.face_at, sim: false };
+    saveDB();
+    if (isNewSession) await this.pull();
+    const target = data.role === 'customer' ? '#/profil' : '#/app';
+    if (location.hash !== target && !location.hash.startsWith(target + '/')) location.hash = target;
+    else window.refreshRoute && window.refreshRoute();
+  },
+  /* 2FA produksi: MFA TOTP (authenticator app) bawaan Supabase */
+  async ensureMfa() {
+    try {
+      const { data: aal } = await this.client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === 'aal2' && aal.currentLevel === 'aal1') {
+        const { data: factors } = await this.client.auth.mfa.listFactors();
+        const totp = (factors && factors.totp || [])[0];
+        if (!totp) return;
+        const { data: ch, error } = await this.client.auth.mfa.challenge({ factorId: totp.id });
+        if (error) return;
+        const v = openModal(modalHead('Verifikasi 2FA (TOTP)') +
+          '<div class="modal-body"><p class="small muted center">Masukkan kode 6 digit dari aplikasi authenticator Anda.</p>' +
+          '<div class="otp-grid" id="mfa-grid">' + Array.from({ length: 6 }, () => '<input inputmode="numeric" maxlength="1">').join('') + '</div></div>' +
+          '<div class="modal-foot"><button class="btn btn-primary btn-block" id="mfa-go">Verifikasi</button></div>', { persistent: true });
+        const inputs = $$('#mfa-grid input', v);
+        inputs[0].focus();
+        inputs.forEach((inp, i) => inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 1); if (inp.value && i < 5) inputs[i + 1].focus(); }));
+        $('#mfa-go', v).onclick = async () => {
+          const code = inputs.map(i => i.value).join('');
+          const { error: ve } = await this.client.auth.mfa.verify({ factorId: totp.id, challengeId: ch.id, code });
+          if (ve) { toast('Kode TOTP salah: ' + ve.message, 'err'); return; }
+          audit('OTP_OK', { mode: 'mfa-totp-live' });
+          closeModal(); toast('2FA terverifikasi — sesi naik ke aal2');
+        };
+      }
+    } catch (e) { console.warn('[backend] mfa', e); }
+  },
+  /* OAuth asli: Google & Apple (provider diaktifkan di dashboard Supabase) */
+  async signInOAuth(provider, turnstileToken) {
+    await Security.verifyOAuth(turnstileToken);
+    const config = globalThis.SPAS1_CONFIG.supabase;
+    const response = await fetch(config.url + '/auth/v1/settings', {
+      headers: { apikey: config.anonKey }
+    });
+    if (!response.ok) throw new Error('Tidak dapat memeriksa status provider OAuth di Supabase.');
+    const settings = await response.json();
+    if (!settings.external || settings.external[provider] !== true) {
+      throw new Error('OAuth provider not enabled: ' + provider);
+    }
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider, options: { redirectTo: location.href.split('#')[0] }
+    });
+    if (error) throw error;
+  },
+  async sendEmailOtp(email, captchaToken, shouldCreateUser, metadata) {
+    const { error } = await this.client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: !!shouldCreateUser, captchaToken, data: metadata || {} }
+    });
+    if (error) throw error;
+    audit('OTP_SENT', { channel: 'email-live' });
+  },
+  async verifyEmailOtp(email, token, captchaToken) {
+    const { data, error } = await this.client.auth.verifyOtp({ email, token, type: 'email', captchaToken });
+    if (error) throw error;
+    audit('OTP_OK', { channel: 'email-live' });
+    return data;
+  },
+  async sendPhoneOtp(phone, captchaToken) {
+    const { error } = await this.client.auth.signInWithOtp({
+      phone, options: { shouldCreateUser: false, captchaToken }
+    });
+    if (error) throw error;
+    audit('OTP_SENT', { channel: 'sms-live' });
+  },
+  async verifyPhoneOtp(phone, token, captchaToken) {
+    const { error } = await this.client.auth.verifyOtp({ phone, token, type: 'sms', captchaToken });
+    if (error) throw error;
+  },
+  async submitRoleApplication(role, details) {
+    const { data, error } = await this.client.auth.getUser();
+    if (error) throw error;
+    if (!data.user) throw new Error('Sesi login tidak ditemukan.');
+    const result = await this.client.from('role_applications').insert({
+      user_id: data.user.id, requested_role: role, details, status: 'pending'
+    });
+    if (result.error) throw result.error;
+  },
+  async trackPublic(resi) {
+    const { data, error } = await this.client.rpc('track_parcel_public', { parcel_resi: resi });
+    if (error) throw error;
+    return data || [];
+  },
+  async getPaymentSettings() {
+    const { data, error } = await this.client.from('payment_settings')
+      .select('bank_name,bank_account,account_name,qris_image_url,qris_enabled,bank_transfer_enabled')
+      .eq('id', 1).single();
+    if (error) throw error;
+    return data;
+  },
+  async getShippingRates() {
+    const { data, error } = await this.client.from('shipping_rates')
+      .select('service,zone,amount_per_kg').order('service').order('zone');
+    if (error) throw error;
+    return data || [];
+  },
+  cacheParcel(remote, creator) {
+    const events = (remote.parcel_events || []).slice().sort((a, b) => a.stage - b.stage).map(ev => ({
+      ts: Number(ev.ts), stage: Number(ev.stage), status: ev.status, loc: ev.loc,
+      note: ev.note, prev: ev.prev_hash, hash: ev.hash
+    }));
+    const parcel = {
+      resi: remote.resi, createdAt: Number(remote.created_at), origin: remote.origin, dest: remote.dest,
+      service: remote.service, recipient: remote.recipient || '', weight: Number(remote.weight),
+      stage: Number(remote.stage), events, creator: remote.creator || creator || 'server', server: true
+    };
+    const local = findParcel(parcel.resi);
+    if (!local) DB.parcels.unshift(parcel);
+    else Object.assign(local, parcel);
+    saveDB();
+    return local || parcel;
+  },
+  cacheRpcParcel(order, result) {
+    const event = result.event;
+    const parcel = {
+      resi: order.resi, createdAt: Number(result.created_at), origin: order.origin, dest: order.dest,
+      service: order.service, recipient: order.recipient || '', weight: order.weight, stage: 0,
+      creator: DB.profile.name, server: true,
+      events: [{
+        ts: Number(event.ts), stage: Number(event.stage), status: event.status, loc: event.loc,
+        note: event.note, prev: event.prev_hash, hash: event.hash
+      }]
+    };
+    const local = findParcel(parcel.resi);
+    if (!local) DB.parcels.unshift(parcel);
+    else Object.assign(local, parcel);
+    saveDB();
+    return local || parcel;
+  },
+  async placeCustomerOrder(order, method) {
+    const { data, error } = await this.client.rpc('create_customer_order', {
+      order_resi: order.resi,
+      origin_address: order.origin,
+      origin_regency_code: order.originRegencyCode,
+      destination_address: order.dest,
+      destination_regency_code: order.destinationRegencyCode,
+      shipping_service: order.service,
+      recipient_name: order.recipient,
+      package_weight: order.weight,
+      payment_method: method
+    });
+    if (error) throw error;
+    if (!data || !data.payment_id || !data.event || !Number.isFinite(Number(data.amount))) {
+      throw new Error('Server mengembalikan bukti pesanan yang tidak lengkap.');
+    }
+    const parcel = this.cacheRpcParcel(order, data);
+    audit('ORDER_CREATED', { resi: parcel.resi, paymentId: data.payment_id, amount: Number(data.amount) });
+    return { paymentId: data.payment_id, amount: Number(data.amount), parcel };
+  },
+  async createStaffParcel(order) {
+    const { data, error } = await this.client.rpc('create_staff_parcel', {
+      order_resi: order.resi, origin_address: order.origin, destination_address: order.dest,
+      shipping_service: order.service, recipient_name: order.recipient, package_weight: order.weight
+    });
+    if (error) throw error;
+    const parcel = this.cacheRpcParcel(order, data);
+    audit('RESI_GENERATED', { resi: parcel.resi, service: parcel.service });
+    return parcel;
+  },
+  async advanceServerParcel(resi) {
+    const parcel = findParcel(resi);
+    if (!parcel) throw new Error('Paket tidak ditemukan.');
+    const nextStage = parcel.stage + 1;
+    const { error } = await this.client.rpc('advance_parcel', { parcel_resi: resi, next_stage: nextStage });
+    if (error) throw error;
+    const { data, error: readError } = await this.client.from('parcels')
+      .select('*,parcel_events(*)').eq('resi', resi).single();
+    if (readError) throw readError;
+    const updated = this.cacheParcel(data);
+    return updated;
+  },
+  async cancelPayment(paymentId) {
+    const { error } = await this.client.rpc('cancel_payment', { payment_id: paymentId });
+    if (error) throw error;
+  },
+  async submitPaymentProof(paymentId, file) {
+    const allowed = {
+      'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+      'application/pdf': 'pdf'
+    };
+    if (!file || !allowed[file.type] || file.size > 5 * 1024 * 1024) {
+      throw new Error('Bukti pembayaran harus JPG, PNG, WebP, atau PDF maksimal 5 MB.');
+    }
+    const path = DB.session.userId + '/' + paymentId + '-' + Date.now() + '.' + allowed[file.type];
+    const { error: uploadError } = await this.client.storage.from('payment-proofs').upload(path, file, {
+      contentType: file.type, upsert: false
+    });
+    if (uploadError) throw uploadError;
+    const { error } = await this.client.rpc('submit_payment_proof', {
+      payment_id: paymentId, proof_file_path: path
+    });
+    if (error) throw error;
+    return path;
+  },
+  async sendSupportMessage(body, targetUserId, targetPhone) {
+    const { data, error } = await this.client.auth.getSession();
+    if (error) throw error;
+    if (!data.session) throw new Error('Sesi login tidak ditemukan.');
+    const response = await fetch('/api/whatsapp/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + data.session.access_token
+      },
+      body: JSON.stringify({ body, targetUserId, targetPhone })
+    });
+    let result;
+    try { result = await response.json(); }
+    catch { throw new Error('Server chat mengembalikan respons yang tidak valid.'); }
+    if (!response.ok) throw new Error(result.error || 'Pesan gagal dikirim.');
+    return result;
+  },
+  async signOut() {
+    const { error } = await this.client.auth.signOut();
+    if (error) throw error;
+  },
+
+  /* ---- sinkronisasi tulis ---- */
+  _push(table, row, opts) {
+    if (!this.live || !this.client) return;
+    let q = this.client.from(table);
+    q = opts && opts.upsert ? q.upsert(row, opts.upsert) : q.insert(row);
+    q.then(({ error }) => { if (error) console.warn('[supabase sync]', table, error.message); });
+  },
+  async syncAudit(e) {
+    if (!this.live || !this.client) return;
+    const { error } = await this.client.from('audit_log').insert({
+      ts: e.ts, type: e.type, actor: e.actor, detail: e.detail
+    });
+    if (error) throw error;
+  },
+  async syncAttendance(r) {
+    if (!this.live || !this.client) return;
+    const { data, error } = await this.client.from('attendance').insert({
+      id: r.id, date: r.date, type: r.type, ts: r.ts, lat: r.lat, lng: r.lng,
+      acc: r.acc, geo: r.geo, in_fence: r.inFence, photo: r.photo, score: r.score
+    }).select('prev_hash, hash').single();
+    if (error) throw error;
+    r.prev = data.prev_hash;
+    r.hash = data.hash;
+    r.server = true;
+    saveDB();
+  },
+  syncParcel(p) {
+    this._push('parcels', { resi: p.resi, creator: p.creator, origin: p.origin, dest: p.dest, service: p.service, recipient: p.recipient, weight: p.weight, stage: p.stage, created_at: p.createdAt }, { upsert: { onConflict: 'resi' } });
+    this._push('parcel_events', p.events.map(ev => ({ resi: p.resi, ts: ev.ts, stage: ev.stage, status: ev.status, loc: ev.loc, note: ev.note })), { upsert: { onConflict: 'resi,stage' } });
+  },
+  async syncFace() {
+    if (!this.live || !DB.face || !DB.session) return;
+    const { data, error: userError } = await this.client.auth.getUser();
+    if (userError) throw userError;
+    if (!data.user) throw new Error('Sesi login tidak ditemukan.');
+    const { error } = await this.client.from('profiles')
+      .update({ name: DB.profile.name, face_sig: DB.face.sig, face_photo: DB.face.photo, face_at: DB.face.at })
+      .eq('id', data.user.id);
+    if (error) throw error;
+  },
+  /* ---- tarik data lintas perangkat ---- */
+  async pull() {
+    if (!this.live || !this.client) return;
+    const [att, par] = await Promise.all([
+      this.client.from('attendance').select('*').order('ts'),
+      this.client.from('parcels').select('*, parcel_events(*)').order('created_at', { ascending: false })
+    ]);
+    if (att.error) throw att.error;
+    if (par.error) throw par.error;
+    if (att.data) att.data.forEach(r => {
+      const attendance = {
+        id: r.id, date: r.date, type: r.type, ts: r.ts, lat: r.lat, lng: r.lng,
+        acc: r.acc, geo: r.geo, inFence: r.in_fence, photo: r.photo, score: r.score,
+        prev: r.prev_hash, hash: r.hash, server: true
+      };
+      const local = DB.attendance.find(item => item.id === r.id);
+      if (local) Object.assign(local, attendance);
+      else DB.attendance.push(attendance);
+    });
+    if (par.data) par.data.forEach(p => this.cacheParcel(p));
+    saveDB();
+    window.refreshRoute && window.refreshRoute();
+  },
+  /* realtime: paket diperbarui perangkat lain -> tarik ulang */
+  watchParcels() {
+    if (!this.live || !this.client) return;
+    this.client.channel('parcels-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'parcel_events' }, () => {
+        this.pull().catch(error => {
+          console.error('[supabase realtime] refresh failed', error);
+          toast('Pembaruan paket gagal dimuat: ' + error.message, 'err');
+        });
+      })
+      .subscribe();
+  }
+};

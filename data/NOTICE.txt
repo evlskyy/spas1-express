@@ -1,0 +1,33 @@
+Bundled Indonesia administrative region and postal-code data
+
+Dataset: @nusawilayah/data 2025.2.5
+Source: https://github.com/cuikww/nusawilayah
+Legal basis for region codes and names: Kepmendagri No. 300.2.2-2430 Tahun 2025.
+Coverage: 38 provinces, 514 regencies/cities, 7,285 districts, 83,762 villages.
+Postal codes are best-effort and may be inaccurate for some villages; verify
+the postal code with the postal operator before using it for an actual shipment.
+
+The upstream dataset is MIT-licensed. Copyright (c) 2026 nusawilayah contributors.
+The full MIT license is included below.
+
+MIT License
+
+Copyright (c) 2026 nusawilayah contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
