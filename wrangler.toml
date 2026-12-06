@@ -9,4 +9,3 @@ pages_build_output_dir = "dist"
 
 [vars]
 APP_ALLOWED_ORIGINS = "https://evlskyy.github.io"
-APP_MAINTENANCE_MODE = "false"

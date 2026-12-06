@@ -14,8 +14,7 @@ untuk dibuka/dikirim terpisah dan tidak memengaruhi situs live.
 untuk path yang tidak cocok selama tidak ada `404.html`. Halaman `maintenance.html` tersedia
 sebagai file mandiri. Pages Function `functions/index.js` membaca variable runtime
 `APP_MAINTENANCE_MODE`: nilai `true` menyajikan halaman maintenance pada URL root tanpa mengubah
-alamat, sedangkan `false` menampilkan aplikasi normal. Nilai awal `false` sudah tercantum di
-`wrangler.toml`.
+alamat, sedangkan `false` (atau jika belum diatur) menampilkan aplikasi normal.
 
 Untuk mengaktifkannya, buka **Cloudflare → Workers & Pages → spas1-express → Settings →
 Variables and Secrets → Production → Add variable**:
@@ -25,8 +24,8 @@ Variables and Secrets → Production → Add variable**:
 | Text | `APP_MAINTENANCE_MODE` | `false` |
 
 Simpan, lalu redeploy deployment Production. Ubah value menjadi `true` untuk menampilkan
-maintenance; kembalikan ke `false` untuk mengaktifkan aplikasi lagi. Bila nilai runtime
-dikelola dari repo, ubah `APP_MAINTENANCE_MODE` di `wrangler.toml` lalu push ke `main`.
+maintenance; kembalikan ke `false` untuk mengaktifkan aplikasi lagi. Jangan membuat variable
+dengan nama yang sama di konfigurasi lain; dashboard menjadi sumber nilainya.
 Jangan buat ini sebagai Secret; ini adalah variable teks biasa.
 
 ## 2. Cloudflare Pages
