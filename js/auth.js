@@ -34,7 +34,7 @@ async function logout() {
   location.hash = '#/';
 }
 function requireAuth() {
-  if (!Backend.live || !DB.session || !DB.session.live) { location.hash = '#/masuk'; return false; }
+  if (!Backend.live || !DB.session || !DB.session.live || !DB.session.mfaVerified) { location.hash = '#/masuk'; return false; }
   return true;
 }
 function viewPartnerPortal(root) {
@@ -50,14 +50,14 @@ function viewPartnerPortal(root) {
   $('#partner-logout', root).onclick = () => confirmModal('Keluar Akun', 'Akhiri sesi Anda sekarang?', logout, 'Ya, Keluar');
 }
 
-/* ============ Mode LIVE: Supabase Auth (OAuth asli + OTP email/SMS asli) ============ */
+/* ============ Mode LIVE: Supabase Auth (Google/email OTP + MFA TOTP) ============ */
 function renderLiveLogin(root) {
-  const LV = { channel: 'email', sent: false, dest: '' };
+  const LV = { sent: false, dest: '' };
   root.innerHTML =
     '<div class="page login-wrap">' + themeToggleButton('login') + '<div class="login-card">' +
     '<div class="login-brand">' + logoWhite() +
     '<h2>Satu akun untuk absensi & pengiriman.</h2>' +
-    '<p>Masuk dengan Google, Apple, atau kode OTP untuk menggunakan layanan spas1 exPress.</p>' +
+    '<p>Masuk dengan Google atau OTP email. Setelah masuk, verifikasi 2FA Google Authenticator diwajibkan.</p>' +
     '<div class="login-hero-wrap"><img class="login-hero" src="assets/hero.jpg" alt="Kurir spas1 exPress membawa paket">' +
     '<aside class="login-announcement" role="note" aria-label="Pengumuman keamanan">' +
     '<span class="login-announcement-icon">' + icon('alert-triangle') + '</span>' +
@@ -69,21 +69,17 @@ function renderLiveLogin(root) {
     '<div>' + icon('log-audit') + ' Audit chain dihitung di server</div>' +
     '</div></div>' +
     '<div class="login-body"><h3>Masuk ke spas1 exPress</h3>' +
-    '<p class="sub">Pilih Google, Apple, atau minta kode sekali pakai melalui email atau SMS.</p>' +
+    '<p class="sub">Pilih Google atau minta kode sekali pakai melalui email. Semua akun wajib memakai 2FA authenticator.</p>' +
     '<button class="oauth-btn" id="lv-google">' + googleSVG + ' Lanjut dengan Google</button>' +
     '<button class="oauth-btn apple" id="lv-apple">' + appleSVG + ' Lanjut dengan Apple</button>' +
     '<p id="lv-oauth-status" class="mini-note" role="status" aria-live="polite" hidden></p>' +
-    '<div class="or-line">ATAU OTP SEKALI PAKAI</div>' +
-    '<div class="channel-cards" style="grid-template-columns:1fr 1fr">' +
-    '<div class="channel-card sel" data-ch="email">' + icon('mail') + '<span>OTP Email</span></div>' +
-    '<div class="channel-card" data-ch="sms">' + icon('phone') + '<span>OTP SMS</span></div></div>' +
-    '<div class="field" id="lv-email-wrap"><label>Email</label><input class="input" id="lv-email" type="email" placeholder="nama@perusahaan.com"></div>' +
-    '<div class="field hidden" id="lv-phone-wrap"><label>Nomor telepon (format internasional)</label><input class="input" id="lv-phone" inputmode="tel" placeholder="+62812xxxxxxx"></div>' +
+    '<div class="or-line">ATAU OTP EMAIL</div>' +
+    '<div class="field"><label>Email</label><input class="input" id="lv-email" type="email" autocomplete="email" placeholder="nama@perusahaan.com"></div>' +
     '<div class="field"><label>Verifikasi keamanan</label><div id="lv-captcha"></div></div>' +
     '<button class="btn btn-primary btn-block" id="lv-send">' + icon('key') + ' Kirim Kode OTP</button>' +
     '<div id="lv-otp-zone" class="hidden">' +
     '<div class="otp-grid" id="lv-grid">' + Array.from({ length: 8 }, (_, i) => '<input inputmode="numeric" maxlength="1" aria-label="Digit ' + (i + 1) + '">').join('') + '</div>' +
-    '<p class="small muted center">Selesaikan Turnstile lagi sebelum memverifikasi kode.</p>' +
+    '<p class="small muted center">Selesaikan Turnstile lagi sebelum memverifikasi kode. Setelah login, siapkan aplikasi Google Authenticator.</p>' +
     '<button class="btn btn-dark btn-block" id="lv-verify">' + icon('shield-check') + ' Verifikasi & Masuk</button></div>' +
     '<p class="small center" style="margin-top:16px">Belum punya akun? <a href="#/daftar/customer"><b>Daftar Sebagai Pelanggan</b></a></p>' +
     '</div></div></div>';
@@ -116,33 +112,20 @@ function renderLiveLogin(root) {
     }
   };
   $('#lv-google', root).onclick = () => liveOAuth('google');
-  $('#lv-apple', root).onclick = () => liveOAuth('apple');
-  $$('.channel-card', root).forEach(c => c.onclick = () => {
-    LV.channel = c.dataset.ch; LV.sent = false;
-    $$('.channel-card', root).forEach(x => x.classList.toggle('sel', x === c));
-    $('#lv-email-wrap', root).classList.toggle('hidden', LV.channel !== 'email');
-    $('#lv-phone-wrap', root).classList.toggle('hidden', LV.channel !== 'sms');
-    $('#lv-otp-zone', root).classList.add('hidden');
-    $$('#lv-grid input', root).forEach(input => { input.value = ''; });
-  });
+  $('#lv-apple', root).onclick = () => window.alert(
+    'Maaf, Login dengan ID Apple (logo Apple) belum tersedia. Silakan kembali lagi nanti. Terima kasih.'
+  );
   $('#lv-send', root).onclick = async () => {
     try {
-      let destination;
-      if (LV.channel === 'email') {
-        destination = $('#lv-email', root).value.trim();
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(destination)) { toast('Email tidak valid', 'err'); return; }
-      } else {
-        destination = $('#lv-phone', root).value.trim();
-        if (!/^\+\d{9,15}$/.test(destination)) { toast('Gunakan format internasional, mis. +62812…', 'err'); return; }
-      }
+      const destination = $('#lv-email', root).value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(destination)) { toast('Email tidak valid', 'err'); return; }
       const captchaToken = Security.consumeToken();
       LV.dest = destination;
-      if (LV.channel === 'email') await Backend.sendEmailOtp(destination, captchaToken, false);
-      else await Backend.sendPhoneOtp(destination, captchaToken);
+      await Backend.sendEmailOtp(destination, captchaToken, false);
       LV.sent = true;
       $('#lv-otp-zone', root).classList.remove('hidden');
       $$('#lv-grid input', root)[0].focus();
-      toast('Kode OTP terkirim ke ' + LV.dest);
+      toast('Kode OTP email terkirim ke ' + LV.dest);
     } catch (e) {
       const message = e.message && e.message.includes('Signups not allowed for otp')
         ? 'Email ini belum terdaftar. Pilih “Daftar Sebagai Pelanggan” untuk membuat akun terlebih dahulu.'
@@ -157,18 +140,16 @@ function renderLiveLogin(root) {
   });
   $('#lv-verify', root).onclick = async () => {
     const code = inputs.map(i => i.value).join('');
-    const validLengths = LV.channel === 'email' ? [8] : [6, 8];
-    if (!validLengths.includes(code.length)) {
-      toast(LV.channel === 'email' ? 'Masukkan kode OTP email 8 digit.' : 'Masukkan kode OTP SMS lengkap.', 'warn');
+    if (code.length !== 8) {
+      toast('Masukkan kode OTP email 8 digit.', 'warn');
       return;
     }
     try {
       const captchaToken = Security.consumeToken();
-      if (LV.channel === 'email') await Backend.verifyEmailOtp(LV.dest, code, captchaToken);
-      else await Backend.verifyPhoneOtp(LV.dest, code, captchaToken);
+      await Backend.verifyEmailOtp(LV.dest, code, captchaToken);
       toast('Verifikasi berhasil — masuk…');
     } catch (e) {
-      audit('OTP_FAIL', { mode: 'live', channel: LV.channel });
+      audit('OTP_FAIL', { mode: 'live', channel: 'email-live' });
       toast('Kode salah/kedaluwarsa: ' + e.message, 'err');
     }
   };

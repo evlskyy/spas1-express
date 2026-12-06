@@ -5,6 +5,8 @@
 'use strict';
 globalThis.Backend = {
   client: null,
+  _applyUserPromise: null,
+  _applyUserId: null,
   get live() {
     const c = (globalThis.SPAS1_CONFIG || {}).supabase || {};
     return !!(c.url && c.anonKey);
@@ -19,7 +21,6 @@ globalThis.Backend = {
     this.client.auth.onAuthStateChange((ev, sess) => {
       if (ev === 'SIGNED_IN' && sess) {
         setTimeout(() => this.applyUser(sess.user)
-          .then(() => this.ensureMfa())
           .catch(async e => {
             console.error('[backend] account initialization failed', e);
             toast('Akun live gagal dimuat: ' + e.message, 'err');
@@ -37,7 +38,12 @@ globalThis.Backend = {
     const { data, error } = await this.client.auth.getSession();
     if (error) throw error;
     if (data && data.session) {
-      await this.applyUser(data.session.user);
+      try { await this.applyUser(data.session.user); }
+      catch (e) {
+        try { await this.signOut(); }
+        catch (signOutError) { console.error('[backend] sign-out after MFA failure', signOutError); }
+        throw e;
+      }
     } else {
       DB.session = null;
       DB.profile = null;
@@ -45,18 +51,36 @@ globalThis.Backend = {
     }
     return true;
   },
-  async applyUser(u) {
+  applyUser(u) {
+    if (this._applyUserPromise && this._applyUserId === u.id) return this._applyUserPromise;
+    this._applyUserId = u.id;
+    const pending = this._applyUser(u).finally(() => {
+      if (this._applyUserPromise === pending) {
+        this._applyUserPromise = null;
+        this._applyUserId = null;
+      }
+    });
+    this._applyUserPromise = pending;
+    return pending;
+  },
+  async _applyUser(u) {
     const { data, error } = await this.client.from('profiles')
       .select('id,name,email,employee_id,role,account_status,color,phone,face_sig,face_photo,face_at')
       .eq('id', u.id).single();
-    if (error || !data) {
-      await this.client.auth.signOut();
-      throw error || new Error('Profil Supabase tidak ditemukan.');
-    }
+    if (error || !data) throw error || new Error('Profil Supabase tidak ditemukan.');
     if (data.account_status !== 'active') {
-      await this.client.auth.signOut();
       toast('Akun ini sedang dinonaktifkan. Hubungi Super Admin.', 'err');
+      await this.signOut();
       return;
+    }
+    DB.session = null;
+    DB.profile = null;
+    saveDB();
+    try { await this.ensureMfa(data.role); }
+    catch (e) {
+      try { await this.signOut(); }
+      catch (signOutError) { console.error('[backend] sign-out after MFA failure', signOutError); }
+      throw e;
     }
     const meta = u.user_metadata || {};
     const name = data.name || meta.full_name || meta.name || (u.email || u.phone || 'Pelanggan').split('@')[0];
@@ -64,7 +88,7 @@ globalThis.Backend = {
     const email = data.email || u.email || u.phone || '';
     const labels = { customer: 'Pelanggan', courier: 'Kurir', agent: 'Agen', vendor: 'Vendor', employee: 'Karyawan', super_admin: 'Super Admin' };
     const isNewSession = !DB.session || DB.session.userId !== u.id;
-    DB.session = { name, email, userId: u.id, provider, at: Date.now(), live: true };
+    DB.session = { name, email, userId: u.id, provider, at: Date.now(), live: true, mfaVerified: true };
     DB.profile = {
       name, email, provider, roleKey: data.role, role: labels[data.role] || 'Pelanggan',
       color: data.color || avColor(email || name),
@@ -79,32 +103,121 @@ globalThis.Backend = {
     if (location.hash !== target && !location.hash.startsWith(target + '/')) location.hash = target;
     else window.refreshRoute && window.refreshRoute();
   },
-  /* 2FA produksi: MFA TOTP (authenticator app) bawaan Supabase */
-  async ensureMfa() {
-    try {
-      const { data: aal } = await this.client.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aal && aal.nextLevel === 'aal2' && aal.currentLevel === 'aal1') {
-        const { data: factors } = await this.client.auth.mfa.listFactors();
-        const totp = (factors && factors.totp || [])[0];
-        if (!totp) return;
-        const { data: ch, error } = await this.client.auth.mfa.challenge({ factorId: totp.id });
-        if (error) return;
-        const v = openModal(modalHead('Verifikasi 2FA (TOTP)') +
-          '<div class="modal-body"><p class="small muted center">Masukkan kode 6 digit dari aplikasi authenticator Anda.</p>' +
-          '<div class="otp-grid" id="mfa-grid">' + Array.from({ length: 6 }, () => '<input inputmode="numeric" maxlength="1">').join('') + '</div></div>' +
-          '<div class="modal-foot"><button class="btn btn-primary btn-block" id="mfa-go">Verifikasi</button></div>', { persistent: true });
-        const inputs = $$('#mfa-grid input', v);
-        inputs[0].focus();
-        inputs.forEach((inp, i) => inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 1); if (inp.value && i < 5) inputs[i + 1].focus(); }));
-        $('#mfa-go', v).onclick = async () => {
-          const code = inputs.map(i => i.value).join('');
-          const { error: ve } = await this.client.auth.mfa.verify({ factorId: totp.id, challengeId: ch.id, code });
-          if (ve) { toast('Kode TOTP salah: ' + ve.message, 'err'); return; }
-          audit('OTP_OK', { mode: 'mfa-totp-live' });
-          closeModal(); toast('2FA terverifikasi — sesi naik ke aal2');
-        };
+  async ensureMfa(role) {
+    const roles = ['customer', 'employee', 'courier', 'agent', 'vendor', 'super_admin'];
+    if (!roles.includes(role)) throw new Error('Role akun tidak diizinkan masuk.');
+    const { data: aal, error: aalError } = await this.client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalError) throw aalError;
+    if (aal && aal.currentLevel === 'aal2') return;
+
+    const { data: factors, error: factorsError } = await this.client.auth.mfa.listFactors();
+    if (factorsError) throw factorsError;
+    const totpFactors = factors && factors.totp || [];
+    const verifiedFactor = totpFactors.find(factor => factor.status === 'verified');
+    if (verifiedFactor) {
+      const { data: challenge, error: challengeError } = await this.client.auth.mfa.challenge({
+        factorId: verifiedFactor.id
+      });
+      if (challengeError) throw challengeError;
+      await this.promptTotp({
+        factorId: verifiedFactor.id,
+        challengeId: challenge.id,
+        enrollment: false
+      });
+    } else {
+      for (const factor of totpFactors) {
+        if (factor.status === 'verified') continue;
+        const { error: removeError } = await this.client.auth.mfa.unenroll({ factorId: factor.id });
+        if (removeError) throw removeError;
       }
-    } catch (e) { console.warn('[backend] mfa', e); }
+      const { data: enrolled, error: enrollError } = await this.client.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'spas1 exPress - ' + role
+      });
+      if (enrollError) throw enrollError;
+      if (!enrolled || !enrolled.id || !enrolled.totp || !enrolled.totp.qr_code || !enrolled.totp.secret) {
+        throw new Error('Supabase tidak mengembalikan informasi pendaftaran authenticator yang lengkap.');
+      }
+      const { data: challenge, error: challengeError } = await this.client.auth.mfa.challenge({
+        factorId: enrolled.id
+      });
+      if (challengeError) throw challengeError;
+      await this.promptTotp({
+        factorId: enrolled.id,
+        challengeId: challenge.id,
+        enrollment: true,
+        qrCode: enrolled.totp.qr_code,
+        secret: enrolled.totp.secret
+      });
+    }
+
+    const { data: verifiedAal, error: verifiedAalError } = await this.client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (verifiedAalError) throw verifiedAalError;
+    if (!verifiedAal || verifiedAal.currentLevel !== 'aal2') {
+      throw new Error('Verifikasi authenticator belum menaikkan sesi ke tingkat keamanan AAL2.');
+    }
+  },
+  promptTotp({ factorId, challengeId, enrollment, qrCode, secret }) {
+    return new Promise((resolve, reject) => {
+      let completed = false;
+      const title = enrollment ? 'Aktifkan 2FA Google Authenticator' : 'Verifikasi 2FA Google Authenticator';
+      const setup = enrollment
+        ? '<p class="small muted center">Pindai QR dengan Google Authenticator atau aplikasi TOTP lain, lalu masukkan kode 6 digit yang muncul.</p>' +
+          '<img class="mfa-qr" src="' + esc(qrCode) + '" alt="QR pendaftaran authenticator">' +
+          '<p class="small center">Jika QR tidak terbaca, masukkan kunci ini secara manual:</p>' +
+          '<p class="mono center mfa-secret">' + esc(secret) + '</p>'
+        : '<p class="small muted center">Buka Google Authenticator dan masukkan kode 6 digit untuk melanjutkan.</p>';
+      const v = openModal(modalHead(title) +
+        '<div class="modal-body">' + setup +
+        '<div class="otp-grid" id="mfa-grid">' + Array.from({ length: 6 }, (_, i) => '<input inputmode="numeric" maxlength="1" autocomplete="' + (i === 0 ? 'one-time-code' : 'off') + '" aria-label="Digit ' + (i + 1) + '">').join('') + '</div>' +
+        '<p id="mfa-error" class="small center" role="status" aria-live="polite"></p></div>' +
+        '<div class="modal-foot"><button class="btn btn-primary btn-block" id="mfa-go">' +
+        (enrollment ? 'Aktifkan 2FA & Lanjutkan' : 'Verifikasi & Lanjutkan') + '</button></div>', {
+          persistent: true,
+          onClose: () => { if (!completed) reject(new Error('Proses verifikasi 2FA dibatalkan.')); }
+        });
+      const inputs = $$('#mfa-grid input', v);
+      const button = $('#mfa-go', v);
+      const message = $('#mfa-error', v);
+      inputs[0].focus();
+      inputs.forEach((input, index) => {
+        input.addEventListener('input', () => {
+          input.value = input.value.replace(/\D/g, '').slice(0, 1);
+          if (input.value && index < inputs.length - 1) inputs[index + 1].focus();
+        });
+        input.addEventListener('keydown', event => {
+          if (event.key === 'Backspace' && !input.value && index > 0) inputs[index - 1].focus();
+          if (event.key === 'Enter') button.click();
+        });
+      });
+      button.onclick = async () => {
+        const code = inputs.map(input => input.value).join('');
+        if (!/^\d{6}$/.test(code)) {
+          message.textContent = 'Masukkan kode authenticator 6 digit.';
+          return;
+        }
+        button.disabled = true;
+        message.textContent = 'Memverifikasi kode…';
+        try {
+          const { error } = await this.client.auth.mfa.verify({ factorId, challengeId, code });
+          if (error) {
+            message.textContent = 'Kode tidak valid atau kedaluwarsa. Coba kode terbaru dari authenticator.';
+            inputs.forEach(input => { input.value = ''; });
+            inputs[0].focus();
+            button.disabled = false;
+            return;
+          }
+          completed = true;
+          audit('MFA_VERIFIED', { mode: 'totp' });
+          closeModal();
+          toast(enrollment ? '2FA aktif — authenticator terverifikasi.' : '2FA terverifikasi.');
+          resolve();
+        } catch (error) {
+          message.textContent = 'Verifikasi gagal: ' + error.message;
+          button.disabled = false;
+        }
+      };
+    });
   },
   /* OAuth asli: Google & Apple (provider diaktifkan di dashboard Supabase) */
   async signInOAuth(provider, turnstileToken) {
@@ -136,17 +249,6 @@ globalThis.Backend = {
     if (error) throw error;
     audit('OTP_OK', { channel: 'email-live' });
     return data;
-  },
-  async sendPhoneOtp(phone, captchaToken) {
-    const { error } = await this.client.auth.signInWithOtp({
-      phone, options: { shouldCreateUser: false, captchaToken }
-    });
-    if (error) throw error;
-    audit('OTP_SENT', { channel: 'sms-live' });
-  },
-  async verifyPhoneOtp(phone, token, captchaToken) {
-    const { error } = await this.client.auth.verifyOtp({ phone, token, type: 'sms', captchaToken });
-    if (error) throw error;
   },
   async submitRoleApplication(role, details) {
     const { data, error } = await this.client.auth.getUser();

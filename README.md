@@ -3,7 +3,7 @@
 PWA spas1 exPress memakai frontend vanilla JavaScript dan Supabase untuk autentikasi serta data produksi:
 
 - **Landing page publik** dengan brand biru azure `#007FFF`, logo & ikon khas spas1 exPress.
-- **Autentikasi Supabase**: OAuth Google/Apple dan OTP email/SMS; MFA TOTP tersedia bagi akun yang mengaktifkannya. Login simulasi tidak digunakan.
+- **Autentikasi Supabase**: OAuth Google atau OTP email, lalu MFA TOTP wajib untuk semua role. Tombol Apple memberi pemberitahuan bahwa login belum tersedia; SMS OTP tidak digunakan.
 - **Absensi 4 tahap**: Jam Masuk → Jam Pulang → Masuk Lembur → Pulang Lembur, dengan akses kamera, GPS live, dan geofence. Mode produksi menolak pemindaian simulasi dan GPS yang tidak tersedia.
 - **Pelacakan paket** dari data server, timeline perjalanan, barcode, dan RPC publik terbatas yang tidak mengembalikan alamat atau nama penerima.
 - **Jejak audit** disimpan di Supabase; trigger server menghitung ulang hash. Absensi, paket, pembayaran, dan profil dilindungi kebijakan RLS.
@@ -43,7 +43,7 @@ js/regions.js         selector alamat bertingkat dan pencarian kode pos
 data/regions.js       dataset wilayah nasional (38 provinsi, 514 kab/kota, 7.285 kecamatan, 83.762 desa/kelurahan)
 data/NOTICE.txt       sumber, lisensi, dan catatan akurasi kode pos
 tools/update_regions.py refresh dataset dari sumber berlisensi
-js/auth.js            OAuth Supabase + OTP email/SMS
+js/auth.js            OAuth Google + OTP email + gerbang MFA TOTP
 js/face.js            pemindaian wajah on-device; tanpa fallback simulasi saat produksi
 js/views-public.js    landing, lacak, modal publik
 js/views-app.js       shell app, dashboard, absensi, GPS
@@ -52,6 +52,8 @@ js/app.js             router hash, boot, PWA
 icons/                logo SVG + ikon PWA PNG
 assets/hero.jpg       banner hero
 supabase/schema.sql   skema Postgres + RLS + trigger audit chain server
+supabase/platform.sql role, kebijakan data, pembayaran, dan RPC
+supabase/security_hardening.sql  enforcement MFA AAL2 dan privilege hardening
 js/config.js          Supabase URL/publishable key + Turnstile site key
 js/backend.js         Supabase Auth, sync, realtime, dan RPC server
 tools/build.py        build dist/ (deploy) & dist-single/ (satu file HTML)

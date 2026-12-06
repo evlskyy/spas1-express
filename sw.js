@@ -1,5 +1,5 @@
 /* spas1 exPress — Service Worker (offline-first app shell) */
-const VERSION = 'spas1-v1.3.8';
+const VERSION = 'spas1-v1.3.11';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './data/regions.js',

@@ -8,6 +8,8 @@ python3 tools/build.py --single   # -> dist-single/index.html  SATU file portabe
 ```
 
 `dist/` hanya berisi file situs (tanpa uploads/tools/zip). `_headers` & `_redirects` ikut disalin.
+`_redirects` sengaja tidak berisi rewrite SPA: Cloudflare Pages otomatis menyajikan `index.html`
+untuk path yang tidak cocok selama tidak ada `404.html`.
 
 ## 2. Cloudflare Pages
 
@@ -45,17 +47,24 @@ Arsitektur tetap **single app**: satu frontend PWA ini + Supabase sebagai backen
 
 ### Langkah
 1. Buat project di [supabase.com](https://supabase.com) (region Singapore terdekat).
-2. **SQL Editor** → jalankan `supabase/schema.sql` terlebih dahulu, lalu jalankan
-   seluruh isi `supabase/platform.sql`. Jangan menukar urutannya. File kedua menambah
-   role dan RLS platform, pengajuan/approval, pembayaran, tarif, chat, tracking publik
-   yang tidak mengungkap alamat, serta RPC untuk operasi sensitif.
+2. **SQL Editor** → jalankan `supabase/schema.sql`, kemudian `supabase/platform.sql`,
+   lalu `supabase/security_hardening.sql`. Ikuti urutan ini. File terakhir mewajibkan
+   sesi MFA AAL2 untuk data/RPC privat, dan mencabut eksekusi API langsung pada fungsi
+   trigger serta event-trigger.
 3. **Authentication → Providers**:
    - **Google**: aktifkan, isi Client ID/Secret dari Google Cloud Console (OAuth consent + authorized redirect `https://<project>.supabase.co/auth/v1/callback`).
-   - **Apple**: aktifkan, isi Service ID/Team ID/Key ID/private key dari Apple Developer (Sign in with Apple).
-   - **Phone (SMS OTP)**: aktifkan bila punya kredensial Twilio/MessageBird (opsional; OTP email gratis bawaan).
-4. **Authentication → MFA**: aktifkan TOTP agar tantangan authenticator tersedia.
+   - **Email OTP**: aktifkan; login memakai kode email 8 digit.
+   - **Apple**: belum tersedia; tombol menampilkan pemberitahuan dan tidak memulai OAuth.
+   - **Phone/SMS**: tidak dipakai.
+4. **Authentication → MFA**: pastikan TOTP (App Authenticator) aktif dan
+   **Limit duration of AAL1 sessions** menyala. Saat login pertama, setiap role
+   customer, employee, courier, agent, vendor, dan super_admin wajib mendaftarkan
+   Google Authenticator atau aplikasi TOTP kompatibel. Login berikutnya meminta kode
+   authenticator; akses data privat ditolak server sampai sesi mencapai AAL2.
    Di **Authentication → Bot and Abuse Protection**, pilih Turnstile untuk proteksi CAPTCHA
    Supabase pada OTP, lalu isi secret key Turnstile di dashboard.
+   Leaked Password Protection hanya tersedia pada paket Pro atau lebih tinggi;
+   jangan meng-upgrade tanpa persetujuan pemilik billing.
 5. **Project Settings → API**: salin *Project URL* + *anon public key* ke `js/config.js`:
    ```js
    globalThis.SPAS1_CONFIG = {
@@ -72,8 +81,9 @@ Arsitektur tetap **single app**: satu frontend PWA ini + Supabase sebagai backen
    ```
    Pastikan tepat satu akun diperbarui. Jangan memberi role ini melalui frontend.
 7. Build & deploy ulang. Mode LIVE menyediakan:
-   - Tombol Google/Apple → OAuth 2.0 asli (redirect balik ke aplikasi).
-   - OTP email/SMS → dikirim sungguhan oleh Supabase.
+   - Tombol Google → OAuth 2.0 asli (redirect balik ke aplikasi); Apple memberi
+     pemberitahuan bahwa login belum tersedia.
+   - OTP email → dikirim oleh Supabase, lalu diikuti verifikasi TOTP wajib.
    - Absensi, paket, dan audit disimpan di Postgres; izin baca mengikuti role dan kepemilikan.
      Absensi/audit bersifat append-only dan hash dihitung ulang oleh trigger server.
    - Lacak publik menggunakan RPC terbatas yang tidak mengembalikan nama penerima/alamat.

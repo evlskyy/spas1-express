@@ -1,2 +1,2 @@
-# SPA fallback (hash routing tetap bekerja tanpa ini, tapi aman untuk deep-link)
-/*    /index.html   200
+# Cloudflare Pages serves index.html for unmatched paths when no 404.html is present.
+# Do not add a /* -> /index.html rewrite here; it creates an infinite loop.

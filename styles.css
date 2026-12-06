@@ -120,7 +120,8 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 .p-head{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid var(--line)}
 .p-head-in{display:flex;align-items:center;gap:26px;height:66px}
 .logo-link{display:flex;align-items:center;flex:none}
-.logo-svg{height:42px;width:auto}
+.logo-svg{display:block;height:42px;width:auto}
+.logo-svg-white{filter:brightness(0) invert(1)}
 .p-nav{display:flex;align-items:center;gap:4px;margin-left:auto}
 .p-nav>a,.dd>summary{display:inline-flex;align-items:center;gap:5px;padding:9px 13px;border-radius:10px;font-size:14.5px;font-weight:500;color:var(--ink);cursor:pointer;list-style:none;transition:.15s}
 .p-nav>a:hover,.dd>summary:hover{color:var(--brand);background:var(--brand-soft)}
@@ -283,6 +284,8 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 .otp-grid input{width:47px;height:56px;text-align:center;font-size:23px;font-weight:700;border:1.5px solid var(--line);border-radius:12px;color:var(--navy);transition:.15s;font-family:var(--mono)}
 .otp-grid input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-glow)}
 .otp-grid.err input{border-color:var(--red);animation:shake .4s}
+.mfa-qr{width:190px;height:190px;margin:16px auto;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.mfa-secret{margin:8px 0 18px;padding:10px;border:1px dashed var(--line);border-radius:9px;overflow-wrap:anywhere;letter-spacing:.04em}
 @media(max-width:400px){.otp-grid{gap:6px}.otp-grid input{width:40px;height:50px;font-size:19px}}
 .demo-note{background:var(--amber-soft);border:1px dashed var(--amber);color:#8A6116;border-radius:11px;padding:10px 14px;font-size:12.5px;margin-top:14px}
 .demo-note b{font-family:var(--mono);font-size:15px;letter-spacing:2px}
@@ -551,7 +554,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13px;background:#fff;min
 :root[data-theme="dark"] .demo-note{background:#3B3020;color:#F4D28D}
 :root[data-theme="dark"] .theme-divider{background:var(--line)}
 :root[data-theme="dark"] .theme-toggle{color:var(--brand-dark)}
-:root[data-theme="dark"] .logo-svg{filter:brightness(1.65) saturate(.85)}
+:root[data-theme="dark"] .logo-svg:not(.logo-svg-white){filter:brightness(1.65) saturate(.85)}
 
 /* Azure glass theme */
 :root[data-theme="dark"] .p-head,

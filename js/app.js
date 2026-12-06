@@ -17,12 +17,12 @@ function route() {
   if (seg[0] === 'masuk') return viewLogin(root);
   if (seg[0] === 'daftar') return viewRegister(root, seg[1] || 'customer');
   if (seg[0] === 'profil' || seg[0] === 'pesanan') {
-    if (!Backend.live || !DB.session || !DB.session.live) { location.hash = '#/masuk'; return; }
+    if (!Backend.live || !DB.session || !DB.session.live || !DB.session.mfaVerified) { location.hash = '#/masuk'; return; }
     return viewCustomerProfile(root);
   }
   if (seg[0] === 'lacak') return viewTrack(root, seg[1] || '');
   if (seg[0] === 'app') {
-    if (!Backend.live || !DB.session || !DB.session.live) { location.hash = '#/masuk'; return; }
+    if (!Backend.live || !DB.session || !DB.session.live || !DB.session.mfaVerified) { location.hash = '#/masuk'; return; }
     const role = DB.profile && DB.profile.roleKey;
     if (Backend.live && role === 'customer') {
       location.hash = '#/';
