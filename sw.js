@@ -1,14 +1,17 @@
 /* spas1 exPress — Service Worker (offline-first app shell) */
-const VERSION = 'spas1-v1.3.12';
+const VERSION = 'spas1-v1.3.13';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './data/regions.js',
-  './js/config.js', './js/util.js', './js/theme.js', './js/data.js', './js/regions.js', './js/security.js',
-  './js/backend.js', './js/auth.js', './js/face.js',
-  './js/views-public.js', './js/views-app.js', './js/views-ops.js', './js/views-admin.js', './js/app.js',
+  './data/regions.js?v=spas1-v1.3.13',
+  './js/config.js?v=spas1-v1.3.13', './js/util.js?v=spas1-v1.3.13', './js/theme.js?v=spas1-v1.3.13',
+  './js/data.js?v=spas1-v1.3.13', './js/regions.js?v=spas1-v1.3.13', './js/security.js?v=spas1-v1.3.13',
+  './js/backend.js?v=spas1-v1.3.13', './js/auth.js?v=spas1-v1.3.13', './js/face.js?v=spas1-v1.3.13',
+  './js/views-public.js?v=spas1-v1.3.13', './js/views-app.js?v=spas1-v1.3.13',
+  './js/views-ops.js?v=spas1-v1.3.13', './js/views-admin.js?v=spas1-v1.3.13',
+  './js/app.js?v=spas1-v1.3.13',
   './assets/hero.jpg', './assets/hacker-vector.jpg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './icons/favicon.svg', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/logo.svg?v=spas1-v1.3.12'
+  './icons/favicon.svg', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/logo.svg?v=spas1-v1.3.13'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

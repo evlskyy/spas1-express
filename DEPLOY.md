@@ -8,6 +8,8 @@ python3 tools/build.py --single   # -> dist-single/index.html  SATU file portabe
 ```
 
 `dist/` hanya berisi file situs (tanpa uploads/tools/zip). `_headers` & `_redirects` ikut disalin.
+Cloudflare Pages menerbitkan `dist/`; `dist-single/index.html` hanya dibuat oleh opsi `--single`
+untuk dibuka/dikirim terpisah dan tidak memengaruhi situs live.
 `_redirects` sengaja tidak berisi rewrite SPA: Cloudflare Pages otomatis menyajikan `index.html`
 untuk path yang tidak cocok selama tidak ada `404.html`.
 

@@ -40,7 +40,7 @@ def single(dest='dist-single'):
     hacker = datauri('assets/hacker-vector.jpg')
 
     def inline(m):
-        src = m.group(1)
+        src = m.group(1).split('?', 1)[0]
         code = open(src, encoding='utf-8').read()
         code = code.replace('assets/hero.jpg', hero)
         code = code.replace('assets/hacker-vector.jpg', hacker)
