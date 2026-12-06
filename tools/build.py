@@ -35,7 +35,8 @@ def copy_site(dest='dist'):
 def single(dest='dist-single'):
     html = open('index.html', encoding='utf-8').read()
     css = open('styles.css', encoding='utf-8').read()
-    html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>\n' + css + '\n</style>')
+    html = re.sub(r'<link rel="stylesheet" href="styles\.css(?:\?[^"]*)?">',
+                  '<style>\n' + css + '\n</style>', html)
     hero = datauri('assets/hero.jpg')
     hacker = datauri('assets/hacker-vector.jpg')
 

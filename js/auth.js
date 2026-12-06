@@ -58,10 +58,10 @@ function renderLiveLogin(root) {
     '<div class="login-brand">' + logoWhite() +
     '<h2>Satu akun untuk absensi & pengiriman.</h2>' +
     '<p>Masuk dengan Google atau OTP email. Setelah masuk, verifikasi 2FA Google Authenticator diwajibkan.</p>' +
-    '<div class="login-hero-wrap"><img class="login-hero" src="assets/hero.jpg" alt="Kurir spas1 exPress membawa paket">' +
+    '<div class="login-hero-wrap"><img class="login-hero" src="assets/hero.jpg" alt="Kurir spas1 exPress membawa paket"></div>' +
     '<aside class="login-announcement" role="note" aria-label="Pengumuman keamanan">' +
     '<span class="login-announcement-icon">' + icon('alert-triangle') + '</span>' +
-    '<span><strong>Waspada Penipuan</strong><small>spas1 exPress tidak pernah meminta kode OTP atau transfer ke rekening pribadi.</small></span></aside></div>' +
+    '<span><strong>Waspada Penipuan</strong><small>spas1 exPress tidak pernah meminta kode OTP atau transfer ke rekening pribadi.</small></span></aside>' +
     '<div class="lb-feats">' +
     '<div>' + icon('shield-check') + ' OAuth 2.0 + OTP + MFA TOTP</div>' +
     '<div>' + icon('scan') + ' Absensi biometrik verifikasi wajah</div>' +
