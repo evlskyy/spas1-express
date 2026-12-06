@@ -1,17 +1,19 @@
 /* spas1 exPress — Service Worker (offline-first app shell) */
-const VERSION = 'spas1-v1.3.13';
+const VERSION = 'spas1-v1.3.14';
 const SHELL = [
-  './', './index.html', './styles.css', './manifest.webmanifest',
-  './data/regions.js?v=spas1-v1.3.13',
-  './js/config.js?v=spas1-v1.3.13', './js/util.js?v=spas1-v1.3.13', './js/theme.js?v=spas1-v1.3.13',
-  './js/data.js?v=spas1-v1.3.13', './js/regions.js?v=spas1-v1.3.13', './js/security.js?v=spas1-v1.3.13',
-  './js/backend.js?v=spas1-v1.3.13', './js/auth.js?v=spas1-v1.3.13', './js/face.js?v=spas1-v1.3.13',
-  './js/views-public.js?v=spas1-v1.3.13', './js/views-app.js?v=spas1-v1.3.13',
-  './js/views-ops.js?v=spas1-v1.3.13', './js/views-admin.js?v=spas1-v1.3.13',
-  './js/app.js?v=spas1-v1.3.13',
+  './', './index.html', './styles.css', './manifest.webmanifest?v=spas1-v1.3.14',
+  './data/regions.js?v=spas1-v1.3.14',
+  './js/config.js?v=spas1-v1.3.14', './js/util.js?v=spas1-v1.3.14', './js/theme.js?v=spas1-v1.3.14',
+  './js/data.js?v=spas1-v1.3.14', './js/regions.js?v=spas1-v1.3.14', './js/security.js?v=spas1-v1.3.14',
+  './js/backend.js?v=spas1-v1.3.14', './js/auth.js?v=spas1-v1.3.14', './js/face.js?v=spas1-v1.3.14',
+  './js/views-public.js?v=spas1-v1.3.14', './js/views-app.js?v=spas1-v1.3.14',
+  './js/views-ops.js?v=spas1-v1.3.14', './js/views-admin.js?v=spas1-v1.3.14',
+  './js/app.js?v=spas1-v1.3.14',
   './assets/hero.jpg', './assets/hacker-vector.jpg',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './icons/favicon.svg', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/logo.svg?v=spas1-v1.3.13'
+  './icons/icon-192.png?v=spas1-v1.3.14', './icons/icon-512.png?v=spas1-v1.3.14',
+  './icons/maskable-512.png?v=spas1-v1.3.14',
+  './icons/favicon.svg?v=spas1-v1.3.14', './icons/favicon-32.png?v=spas1-v1.3.14',
+  './icons/apple-touch-icon.png?v=spas1-v1.3.14', './icons/logo.svg?v=spas1-v1.3.14'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

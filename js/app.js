@@ -95,7 +95,7 @@ window.addEventListener('offline', () => { netUpdate(); toast('Mode offline — 
 
 /* PWA: service worker + install prompt */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=spas1-v1.3.14').catch(() => {}); });
 }
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();

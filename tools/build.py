@@ -48,9 +48,10 @@ def single(dest='dist-single'):
 
     html = re.sub(r'<script defer src="([^"]+)"></script>', inline, html)
     for href in ['icons/favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png']:
-        html = html.replace('href="' + href + '"', 'href="' + datauri(href) + '"')
-    html = html.replace('<link rel="manifest" href="manifest.webmanifest">',
-                        '<!-- mode single-file: manifest & service worker tidak disertakan -->')
+        html = re.sub(r'href="' + re.escape(href) + r'(?:\?[^"]*)?"',
+                      'href="' + datauri(href) + '"', html)
+    html = re.sub(r'<link rel="manifest" href="manifest\.webmanifest(?:\?[^"]*)?">',
+                  '<!-- mode single-file: manifest & service worker tidak disertakan -->', html)
     os.makedirs(dest, exist_ok=True)
     out = os.path.join(dest, 'index.html')
     open(out, 'w', encoding='utf-8').write(html)
