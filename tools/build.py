@@ -5,7 +5,7 @@
 """
 import os, re, sys, shutil, base64
 
-SITE = ['index.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
+SITE = ['index.html', 'maintenance.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
         'js', 'data', 'icons', 'assets', '_headers', '_redirects']
 MIME = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
         '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json'}

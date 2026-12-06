@@ -11,7 +11,9 @@ python3 tools/build.py --single   # -> dist-single/index.html  SATU file portabe
 Cloudflare Pages menerbitkan `dist/`; `dist-single/index.html` hanya dibuat oleh opsi `--single`
 untuk dibuka/dikirim terpisah dan tidak memengaruhi situs live.
 `_redirects` sengaja tidak berisi rewrite SPA: Cloudflare Pages otomatis menyajikan `index.html`
-untuk path yang tidak cocok selama tidak ada `404.html`.
+untuk path yang tidak cocok selama tidak ada `404.html`. Saat ini Pages Function
+`functions/index.js` menyajikan `maintenance.html` hanya untuk URL root (`/`) tanpa mengubah URL.
+Untuk membuka kembali beranda normal, hapus `functions/index.js`, lalu deploy ulang.
 
 ## 2. Cloudflare Pages
 

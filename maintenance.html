@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#087cf0">
+<meta name="robots" content="noindex, nofollow">
+<title>Pemeliharaan Layanan — spas1 exPress</title>
+<style>
+:root{color-scheme:light;--blue:#087cf0;--navy:#17243a;--muted:#66758b;--line:#e4ebf3}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;padding:24px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0,#e1f0ff 0,transparent 55%),#f5f8fc;color:var(--navy);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(100%,560px);padding:clamp(28px,7vw,52px);border:1px solid var(--line);border-radius:24px;background:#fff;box-shadow:0 20px 60px #193b6414;text-align:center}
+.brand{width:min(220px,70%);height:58px;object-fit:contain;margin:0 auto 30px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid #d5e8ff;border-radius:999px;background:#f0f7ff;color:#1768b5;font-size:13px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:#f0a52e;box-shadow:0 0 0 4px #f0a52e24}
+h1{margin:20px 0 10px;font-size:clamp(27px,6vw,36px);line-height:1.2;letter-spacing:-.7px}
+p{margin:0;color:var(--muted)}
+.detail{margin-top:14px}
+.notice{margin:28px 0 22px;padding:14px 16px;border:1px solid #e8edf4;border-radius:14px;background:#f8fafc;color:#43536a;font-size:14px}
+button{min-height:46px;padding:0 22px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 18px #087cf02e}
+button:hover{background:#006bda}
+button:focus-visible{outline:3px solid #84bcff;outline-offset:3px}
+.foot{margin-top:24px;font-size:12px;color:#8591a2}
+@media(prefers-reduced-motion:no-preference){.dot{animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
+</style>
+</head>
+<body>
+<main>
+  <img class="brand" src="icons/logo.svg?v=spas1-v1.3.15" alt="spas1 exPress">
+  <div class="badge"><span class="dot" aria-hidden="true"></span>Pemeliharaan layanan</div>
+  <h1>Kami sedang berbenah</h1>
+  <p>Layanan spas1 exPress sedang menjalani pemeliharaan sementara agar dapat kembali melayani Anda dengan lebih baik.</p>
+  <p class="detail">Silakan coba kembali beberapa saat lagi. Terima kasih atas kesabaran Anda.</p>
+  <div class="notice">Jaga keamanan akun Anda. Kami tidak pernah meminta kode OTP atau transfer ke rekening pribadi.</div>
+  <button type="button" onclick="window.location.reload()">Coba lagi</button>
+  <div class="foot">© spas1 exPress</div>
+</main>
+</body>
+</html>
