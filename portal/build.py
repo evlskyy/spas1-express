@@ -10,8 +10,7 @@ FILES = {
     PORTAL / 'index.html': OUTPUT / 'index.html',
     PORTAL / 'styles.css': OUTPUT / 'styles.css',
     PORTAL / '_headers': OUTPUT / '_headers',
-    REPOSITORY / 'icons' / 'logo.svg': OUTPUT / 'logo.svg',
-    REPOSITORY / 'icons' / 'favicon.svg': OUTPUT / 'favicon.svg',
+    PORTAL / 'assets' / 'spas1-mark.png': OUTPUT / 'spas1-mark.png',
 }
 
 if OUTPUT.exists():
