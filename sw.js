@@ -1,5 +1,5 @@
 /* spas1 exPress — Service Worker (offline-first app shell) */
-const VERSION = 'spas1-v1.3.11';
+const VERSION = 'spas1-v1.3.12';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './data/regions.js',
@@ -8,7 +8,7 @@ const SHELL = [
   './js/views-public.js', './js/views-app.js', './js/views-ops.js', './js/views-admin.js', './js/app.js',
   './assets/hero.jpg', './assets/hacker-vector.jpg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './icons/favicon.svg', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/logo.svg'
+  './icons/favicon.svg', './icons/favicon-32.png', './icons/apple-touch-icon.png', './icons/logo.svg?v=spas1-v1.3.12'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -1,7 +1,4 @@
-const json = (body, status = 200) => new Response(JSON.stringify(body), {
-  status,
-  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
-});
+import { corsHeaders, jsonResponse, preflightResponse } from '../../_shared/cors.js';
 
 function serviceHeaders(env, extra = {}) {
   return {
@@ -67,10 +64,9 @@ async function sendMetaMessage(env, to, payload) {
 }
 
 export async function onRequestPost({ request, env }) {
-  const origin = request.headers.get('Origin');
-  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
-    return json({ error: 'Permintaan lintas domain ditolak.' }, 403);
-  }
+  const cors = corsHeaders(request, env);
+  if (!cors) return jsonResponse({ error: 'Permintaan lintas domain ditolak.' }, 403);
+  const json = (body, status = 200) => jsonResponse(body, status, cors);
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) {
     return json({ error: 'Integrasi Supabase server belum dikonfigurasi.' }, 503);
   }
@@ -188,4 +184,8 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     return json({ error: error.message }, 502);
   }
+}
+
+export async function onRequestOptions({ request, env }) {
+  return preflightResponse(request, env);
 }

@@ -34,12 +34,27 @@ HTTPS otomatis → kamera, GPS, service worker, dan install PWA aktif penuh.
 
 ## 3. GitHub Pages
 
-Workflow `.github/workflows/deploy.yml` sudah included:
-1. Push repo ke GitHub (branch `main`).
-2. Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Push berikutnya otomatis build `dist/` dan deploy ke `https://USERNAME.github.io/REPO/`.
+Workflow `.github/workflows/deploy.yml` saat ini hanya dapat dijalankan manual, agar tidak
+gagal berulang ketika GitHub Pages belum diaktifkan. Setelah seluruh prasyarat di bawah siap:
+1. Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. Jalankan workflow dari tab **Actions** untuk menerbitkan `dist/` ke
+   `https://USERNAME.github.io/REPO/`.
+3. Setelah deployment pertama sukses, push ke `main` dapat diaktifkan kembali sebagai pemicu otomatis.
 
-> Aplikasi memakai hash routing (`#/…`) dan path relatif, jadi aman di subpath GitHub Pages.
+GitHub Pages hanya menjadi host frontend; API tetap berjalan di Cloudflare Pages. Sebelum
+mengaktifkannya untuk `https://evlskyy.github.io/spas1-express/`, pastikan:
+
+- Supabase **Authentication → URL Configuration → Redirect URLs** memuat
+  `https://evlskyy.github.io/spas1-express/**`; pertahankan Site URL produksi saat ini.
+- Hostname `evlskyy.github.io` ditambahkan ke widget Turnstile dan ke daftar
+  `TURNSTILE_ALLOWED_HOSTNAMES` di Cloudflare.
+- `APP_ALLOWED_ORIGINS` di `wrangler.toml` memuat origin persis
+  `https://evlskyy.github.io`; endpoint Cloudflare hanya mengizinkan origin yang tercantum.
+
+Aplikasi memakai hash routing (`#/…`) dan path relatif, sehingga aman di subpath GitHub Pages.
+Konfigurasi frontend mengarahkan request Turnstile dan WhatsApp dari GitHub Pages ke API
+Cloudflare; endpoint menanggapi preflight dan hanya mengizinkan origin tersebut. Pastikan
+deployment Cloudflare dari branch `main` sudah sukses sebelum mengaktifkan Pages.
 
 ## 4. Backend Supabase (mode LIVE)
 
@@ -117,7 +132,8 @@ dan Preview sesuai kebutuhan):
 | Nama | Kegunaan |
 |---|---|
 | `TURNSTILE_SECRET_KEY` | Secret Turnstile, hanya server |
-| `TURNSTILE_ALLOWED_HOSTNAMES` | Host yang diizinkan, dipisah koma |
+| `TURNSTILE_ALLOWED_HOSTNAMES` | Host widget yang diizinkan, dipisah koma; sertakan `evlskyy.github.io` untuk host kedua |
+| `APP_ALLOWED_ORIGINS` | Origin frontend lintas-domain yang diizinkan; saat ini `https://evlskyy.github.io` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Validasi sesi untuk endpoint chat |
 | `SUPABASE_SERVICE_ROLE_KEY` | Akses server-only untuk inbox/webhook; jangan pernah di frontend |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | Meta WhatsApp Cloud API |
@@ -125,10 +141,11 @@ dan Preview sesuai kebutuhan):
 | `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Verifikasi signature dan handshake webhook Meta |
 | `WHATSAPP_GRAPH_API_VERSION` | Opsional; default `v23.0` |
 
-Di Meta Developer, arahkan webhook ke `https://DOMAIN/api/whatsapp/webhook`, isi verify
-token yang sama dengan `WHATSAPP_VERIFY_TOKEN`, lalu aktifkan subscription pesan. Uji
-pengiriman dengan nomor dan template yang sudah disetujui Meta. Jangan menaruh secret
-di `js/config.js`, repo, atau browser.
+Di Meta Developer, arahkan webhook ke `https://express.spas1.my.id/api/whatsapp/webhook`,
+isi verify token yang sama dengan `WHATSAPP_VERIFY_TOKEN`, lalu aktifkan subscription pesan.
+Uji pengiriman dengan nomor dan template yang sudah disetujui Meta. Jangan menaruh secret
+di `js/config.js`, repo, atau browser. GitHub Pages sendiri tidak menjalankan Functions;
+request aplikasi tetap memakai endpoint Cloudflare di atas.
 
 ## 6. Single-file app
 

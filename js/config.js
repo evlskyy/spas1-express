@@ -21,6 +21,7 @@
  */
 const localDevelopment = ['localhost', '127.0.0.1'].includes(location.hostname);
 globalThis.SPAS1_CONFIG = {
+  apiBaseUrl: location.hostname === 'evlskyy.github.io' ? 'https://express.spas1.my.id' : '',
   turnstileSiteKey: localDevelopment ? '1x00000000000000000000AA' : '0x4AAAAAAGhI0TAM9Tuzk0gT',
   supabase: {
     url: 'https://elebrskwqessxqdaqdrv.supabase.co',

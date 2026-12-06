@@ -1,13 +1,13 @@
-const json = (body, status) => new Response(JSON.stringify(body), {
-  status,
-  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
-});
+import { corsHeaders, jsonResponse, preflightResponse } from '../../_shared/cors.js';
+
+export async function onRequestOptions({ request, env }) {
+  return preflightResponse(request, env);
+}
 
 export async function onRequestPost({ request, env }) {
-  const origin = request.headers.get('Origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) {
-    return json({ error: 'Permintaan lintas domain ditolak.' }, 403);
-  }
+  const cors = corsHeaders(request, env);
+  if (!cors) return jsonResponse({ error: 'Permintaan lintas domain ditolak.' }, 403);
+  const json = (body, status = 200) => jsonResponse(body, status, cors);
   const allowlist = (env.TURNSTILE_ALLOWED_HOSTNAMES || '')
     .split(',')
     .map(host => host.trim().toLowerCase())
@@ -32,7 +32,7 @@ export async function onRequestPost({ request, env }) {
   const isLocalTest = env.TURNSTILE_SECRET_KEY === '1x0000000000000000000000000000000AA' &&
     ['localhost', '127.0.0.1'].includes(new URL(request.url).hostname) &&
     input.token === 'XXXX.DUMMY.TOKEN.XXXX';
-  if (isLocalTest) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  if (isLocalTest) return new Response(null, { status: 204, headers: cors });
 
   const form = new URLSearchParams({
     secret: env.TURNSTILE_SECRET_KEY,
@@ -51,5 +51,5 @@ export async function onRequestPost({ request, env }) {
   if (!result.success || result.action !== 'auth' || !hostnameAllowed) {
     return json({ error: 'Verifikasi gagal atau domain tidak diizinkan.' }, 403);
   }
-  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  return new Response(null, { status: 204, headers: cors });
 }

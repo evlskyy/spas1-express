@@ -43,7 +43,7 @@ globalThis.Security = {
   async verifyOAuth(token) {
     let response;
     try {
-      response = await fetch('/api/security/turnstile', {
+      response = await fetch(apiEndpoint('/api/security/turnstile'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, action: 'auth' })

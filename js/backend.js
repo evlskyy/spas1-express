@@ -379,7 +379,7 @@ globalThis.Backend = {
     const { data, error } = await this.client.auth.getSession();
     if (error) throw error;
     if (!data.session) throw new Error('Sesi login tidak ditemukan.');
-    const response = await fetch('/api/whatsapp/messages', {
+    const response = await fetch(apiEndpoint('/api/whatsapp/messages'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

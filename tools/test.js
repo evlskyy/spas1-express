@@ -2,6 +2,7 @@
 const vm = require('vm'), fs = require('fs');
 const ctx = vm.createContext({
   console, TextEncoder, DataView, Uint8Array, Int32Array, Uint32Array, Math, Date, JSON, Intl, Promise,
+  URL, SPAS1_CONFIG: { apiBaseUrl: '' },
   navigator: {}, document: { addEventListener() {} },
   localStorage: { _m: {}, getItem(k) { return k in this._m ? this._m[k] : null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
   setTimeout, clearTimeout, setInterval, clearInterval
@@ -51,4 +52,7 @@ t('dataset nasional mencakup hierarki lengkap', r.regionCounts.provinces === 38 
 t('kode pos desa/kelurahan tersedia', r.postalSample === '80361');
 t('zona dalam provinsi terdeteksi', r.zoneInProvince === 'Dalam provinsi');
 t('zona antar provinsi terdeteksi', r.zoneAcrossProvinces === 'Antar provinsi');
+t('endpoint API tetap same-origin secara default', vm.runInContext("apiEndpoint('/api/security/turnstile')", ctx) === '/api/security/turnstile');
+ctx.SPAS1_CONFIG.apiBaseUrl = 'https://express.spas1.my.id';
+t('endpoint API dapat memakai backend Cloudflare lintas-origin', vm.runInContext("apiEndpoint('/api/security/turnstile')", ctx) === 'https://express.spas1.my.id/api/security/turnstile');
 console.log('contoh resi:', vm.runInContext('fmtResi(DB.parcels[0].resi)', ctx));

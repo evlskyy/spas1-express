@@ -6,3 +6,6 @@
 name = "spas1-express"
 compatibility_date = "2026-12-01"
 pages_build_output_dir = "dist"
+
+[vars]
+APP_ALLOWED_ORIGINS = "https://evlskyy.github.io"
