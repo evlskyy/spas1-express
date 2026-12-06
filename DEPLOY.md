@@ -30,6 +30,27 @@ Jangan buat ini sebagai Secret; ini adalah variable teks biasa.
 
 ## 2. Cloudflare Pages
 
+### Portal utama `spas1.my.id`
+
+Portal dibuat terpisah dari aplikasi dan project Pages `spas1-express`:
+
+1. Pastikan project Hybrid tetap terhubung ke `hybrid.spas1.my.id`. Dari screenshot,
+   apex `spas1.my.id` juga masih terpasang pada project `spas1-hybrid`.
+2. Buat Cloudflare Pages project baru bernama `spas1-portal`, hubungkan repository ini,
+   branch `main`, root directory `portal`, build command `python3 build.py`, output directory `dist`.
+   Folder root `portal/` memisahkan build portal dari Functions dan build aplikasi exPress.
+3. Uji deployment preview `*.pages.dev` dan kedua tautan aplikasi. HomeCare sengaja belum
+   memiliki tautan aktif.
+4. Setelah preview lolos, lepaskan hanya custom domain `spas1.my.id` dari project `spas1-hybrid`,
+   lalu pasangkan apex tersebut ke project `spas1-portal`. Jangan mengubah
+   `hybrid.spas1.my.id`, `express.spas1.my.id`, nameserver, atau record email.
+5. Pastikan HTTPS dan halaman portal aktif di apex. Jika ada masalah, rollback dengan
+   melepas apex dari portal dan memasangnya kembali ke project Hybrid.
+
+Project portal menggunakan Git integration agar push ke `main` membangun ulang portal.
+Cloudflare Dashboard perlu tersedia untuk membuat project dan memindahkan custom domain;
+jangan lakukan cutover sebelum preview dan hostname Hybrid diverifikasi.
+
 **CLI (Wrangler) — situs statis saja:**
 ```bash
 npm i -g wrangler        # atau npx
