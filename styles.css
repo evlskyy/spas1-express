@@ -167,7 +167,7 @@ select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xml
 }
 
 /* tracking bar */
-.trackbar-zone{position:relative;z-index:5;margin-top:-46px}
+.trackbar-zone{position:relative;z-index:5;margin-top:20px}
 .trackbar{display:flex;background:#fff;border:2px solid var(--brand);border-radius:15px;overflow:hidden;box-shadow:0 10px 34px rgba(0,127,255,.18);max-width:860px;margin:0 auto}
 .trackbar input{flex:1;border:none;padding:17px 20px;font-size:15.5px;min-width:0}
 .trackbar input:focus{outline:none}
